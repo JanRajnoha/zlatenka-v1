@@ -209,8 +209,16 @@
 </div>
 </div>
 </div>
-<div class="months" id="calendar" aria-live="polite"></div>
+<div class="months" id="calendar"></div>
+<div class="pick" aria-live="polite">
+<p class="pick__msg" id="pick-msg"></p>
+<div class="pick__actions" id="pick-actions" hidden>
+<a class="btn btn-gold" href="#kontakt" id="pick-go">Poptat tento termín</a>
+<button type="button" class="link-btn" id="pick-clear">Zrušit výběr</button>
+</div>
+</div>
 <div class="legend">
+<span><span class="swatch swatch--sel"></span>Vybraný termín</span>
 <span><span class="swatch swatch--free"></span>Volno</span>
 <span><span class="swatch swatch--partial"></span><span id="legend-partial">Den příjezdu či odjezdu, nebo volná jen jedna polovina</span></span>
 <span><span class="legend__booked">12</span>Obsazeno</span>

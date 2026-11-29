@@ -25,7 +25,7 @@
   }
 
   // Remember the original Czech of every text node and translatable attribute.
-  var DYNAMIC = { 'legend-partial': 1, 'cal-updated': 1, 'form-status': 1, 'lb-caption': 1, 'lb-count': 1, 'year': 1, 'calendar': 1 };
+  var DYNAMIC = { 'legend-partial': 1, 'pick-msg': 1, 'cal-updated': 1, 'form-status': 1, 'lb-caption': 1, 'lb-count': 1, 'year': 1, 'calendar': 1 };
   var textNodes = [], attrNodes = [];
   var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
     acceptNode: function (n) {
@@ -179,6 +179,102 @@
     return [st, detail];
   }
 
+  /* Date selection: click the check-in day, then the check-out day; the dates go into the inquiry form. */
+  var selStart = null, selEnd = null, pickMsgKey = 'pickHint';
+  var pickMsg = document.getElementById('pick-msg');
+  var pickActions = document.getElementById('pick-actions');
+  var MIN_NIGHTS = 2;   // per the price list: "víkend min. 2 noci"
+
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function nightsBetween(a, b) { return Math.round((b - a) / 864e5); }
+  function viewUnits() { return unit === 'all' ? ['A', 'B'] : [unit]; }
+  function rangeFree(u, a, b) {
+    for (var d = a; d < b; d = addDays(d, 1)) if (nights[u][key(d)]) return false;
+    return true;
+  }
+  function freeUnits(a, b) { return viewUnits().filter(function (u) { return rangeFree(u, a, b); }); }
+  function isoDate(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function fmtLong(d) { return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'numeric', year: 'numeric' }).format(d); }
+  function nightsText(n) {
+    var forms = ui('nightForms'), cat = new Intl.PluralRules(locale()).select(n);
+    return n + ' ' + (forms[cat] || forms.other);
+  }
+  function sameDay(a, b) { return !!a && !!b && a.getTime() === b.getTime(); }
+
+  function renderPick() {
+    var msg, ok = false;
+    if (pickMsgKey === 'summary' && selStart && selEnd) {
+      var free = freeUnits(selStart, selEnd);
+      if (free.length) {
+        ok = true;
+        var avail = unit !== 'all' ? ui('availUnit').replace('{u}', unit) : free.length === 2 ? ui('availBoth') : ui('avail' + free[0]);
+        msg = fmtLong(selStart) + ' – ' + fmtLong(selEnd) + ' · ' + nightsText(nightsBetween(selStart, selEnd)) + ' · ' + avail;
+      } else {
+        msg = ui('errRange');
+      }
+    } else {
+      msg = ui(pickMsgKey).replace('{from}', selStart ? fmtLong(selStart) : '');
+    }
+    pickMsg.textContent = msg;
+    pickActions.hidden = !ok;
+  }
+
+  function fillForm() {
+    var f = document.getElementById('inquiry').elements;
+    f.prijezd.value = isoDate(selStart);
+    f.odjezd.min = f.prijezd.value;
+    f.odjezd.value = isoDate(selEnd);
+    f.prijezd.removeAttribute('aria-invalid');
+    f.odjezd.removeAttribute('aria-invalid');
+    var free = freeUnits(selStart, selEnd);
+    if (unit !== 'all') f.vchod.value = 'Vchod ' + unit;
+    else if (free.length === 1) f.vchod.value = 'Vchod ' + free[0];
+  }
+
+  calEl.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-date]');
+    if (!b || b.disabled) return;
+    var d = parse(b.getAttribute('data-date'));
+    if (!selStart || selEnd || d <= selStart) {
+      // choose the check-in day
+      if (viewUnits().some(function (u) { return !nights[u][key(d)]; })) { selStart = d; selEnd = null; pickMsgKey = 'pickDeparture'; }
+      else pickMsgKey = 'errStart';
+    } else {
+      // choose the check-out day
+      if (nightsBetween(selStart, d) < MIN_NIGHTS) pickMsgKey = 'errMin';
+      else if (!freeUnits(selStart, d).length) pickMsgKey = 'errRange';
+      else { selEnd = d; pickMsgKey = 'summary'; fillForm(); }
+    }
+    renderCalendar();
+    var again = calEl.querySelector('button[data-date="' + key(d) + '"]');
+    if (again) again.focus();
+  });
+
+  // Hover preview of the stay while choosing the check-out day
+  calEl.addEventListener('mouseover', function (e) {
+    if (!selStart || selEnd) return;
+    var b = e.target.closest('button[data-date]');
+    var end = b && !b.disabled ? parse(b.getAttribute('data-date')) : null;
+    Array.prototype.forEach.call(calEl.querySelectorAll('button[data-date]'), function (c) {
+      var d = parse(c.getAttribute('data-date'));
+      c.classList.toggle('day--preview', !!end && d > selStart && d <= end);
+    });
+  });
+  calEl.addEventListener('mouseleave', function () {
+    Array.prototype.forEach.call(calEl.querySelectorAll('.day--preview'), function (c) { c.classList.remove('day--preview'); });
+  });
+
+  document.getElementById('pick-clear').addEventListener('click', function () {
+    selStart = selEnd = null;
+    pickMsgKey = 'pickHint';
+    renderCalendar();
+  });
+  document.getElementById('pick-go').addEventListener('click', function (e) {
+    e.preventDefault();
+    document.getElementById('kontakt').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(function () { document.getElementById('inquiry').elements.jmeno.focus({ preventScroll: true }); }, 700);
+  });
+
   function renderCalendar() {
     var today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -200,9 +296,14 @@
         var isToday = d.getTime() === today.getTime();
         if (isToday && st !== 'booked') cls += ' day--today';
         if (d < today) cls += ' day--past';
+        var sel = '';
+        if (sameDay(d, selStart)) { cls += ' day--sel-start'; sel = ', ' + ui('srStart'); }
+        else if (sameDay(d, selEnd)) { cls += ' day--sel-end'; sel = ', ' + ui('srEnd'); }
+        else if (selStart && selEnd && d > selStart && d < selEnd) { cls += ' day--in-range'; sel = ', ' + ui('srIn'); }
+        var disabled = d < today || st === 'booked';
         var detail = dayFmt.format(d) + ' – ' + res[1] + (isToday ? ' (' + ui('today') + ')' : '');
-        out += '<div class="' + cls + '" title="' + detail + '">' + n +
-          '<span class="sr-only"> ' + months[m].toLowerCase() + ': ' + res[1] + (isToday ? ', ' + ui('today') : '') + '</span></div>';
+        out += '<button type="button" class="' + cls + '" data-date="' + key(d) + '" title="' + detail + '"' + (disabled ? ' disabled' : '') + '>' + n +
+          '<span class="sr-only"> ' + months[m].toLowerCase() + ': ' + res[1] + (isToday ? ', ' + ui('today') : '') + sel + '</span></button>';
       }
       out += '</div></div>';
     }
@@ -210,6 +311,7 @@
     prevBtn.disabled = offset <= 0;
     nextBtn.disabled = offset >= maxOffset;
     legendPartial.textContent = ui(unit === 'all' ? 'legendAll' : 'legendUnit');
+    renderPick();
   }
 
   prevBtn.addEventListener('click', function () { if (offset > 0) { offset--; renderCalendar(); } });
@@ -218,6 +320,7 @@
     btn.addEventListener('click', function () {
       unit = btn.getAttribute('data-unit');
       segBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      if (selStart && selEnd && freeUnits(selStart, selEnd).length) fillForm();
       renderCalendar();
     });
   });
@@ -246,6 +349,16 @@
   dateIn.min = todayIso;
   dateOut.min = todayIso;
   dateIn.addEventListener('change', function () { if (dateIn.value) dateOut.min = dateIn.value; });
+  // Dates typed into the form show up in the calendar too.
+  function syncCalendarFromForm() {
+    if (!dateIn.value || !dateOut.value || dateOut.value <= dateIn.value) return;
+    selStart = parse(dateIn.value);
+    selEnd = parse(dateOut.value);
+    pickMsgKey = 'summary';
+    renderCalendar();
+  }
+  dateIn.addEventListener('change', syncCalendarFromForm);
+  dateOut.addEventListener('change', syncCalendarFromForm);
 
   function showStatus(msgKey, isError) {
     status.textContent = ui(msgKey);
