@@ -54,30 +54,47 @@
   var prevBtn = document.getElementById('cal-prev');
   var nextBtn = document.getElementById('cal-next');
   var offset = 0;
+  var unit = 'all';                                   // 'all' | 'A' | 'B'
+  var maxOffset = Math.max(0, (window.OBSAZENOST_MESICU || 24) - 2);
+  var segBtns = Array.prototype.slice.call(document.querySelectorAll('.seg__btn'));
+  var legendPartial = document.getElementById('legend-partial');
 
   function key(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function parse(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 
-  // nights[key] = number of booked halves (0–2) for the night starting on that day
-  var nights = {};
+  // nights.A / nights.B: set of booked nights per entrance (keyed by the evening the night starts).
+  // A stay without "vchod" books the whole chalet.
+  var nights = { A: {}, B: {} };
   (window.OBSAZENOST || []).forEach(function (stay) {
-    var halves = stay.vchod ? 1 : 2;
+    var units = stay.vchod ? [stay.vchod] : ['A', 'B'];
     var end = parse(stay.do);
     for (var d = parse(stay.od); d < end; d.setDate(d.getDate() + 1)) {
-      nights[key(d)] = Math.min(2, (nights[key(d)] || 0) + halves);
+      units.forEach(function (u) { if (nights[u]) nights[u][key(d)] = true; });
     }
   });
 
-  function dayStatus(d) {
+  // State of one entrance on a day: free | booked | arrival | departure
+  function unitState(u, d) {
     var prev = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
-    var tonight = nights[key(d)] || 0;
-    var lastNight = nights[key(prev)] || 0;
-    if (tonight === 2 && lastNight === 2) return 'booked';
-    if (tonight === 0 && lastNight === 0) return 'free';
-    return 'partial';
+    var tonight = !!nights[u][key(d)], lastNight = !!nights[u][key(prev)];
+    if (tonight && lastNight) return 'booked';
+    if (!tonight && !lastNight) return 'free';
+    return tonight ? 'arrival' : 'departure';
   }
 
-  var LABEL = { free: 'volno', partial: 'částečně obsazeno', booked: 'obsazeno' };
+  var UNIT_TEXT = { free: 'volno', booked: 'obsazeno', arrival: 'obsazeno od odpoledne (příjezd)', departure: 'obsazeno do dopoledne (odjezd)' };
+
+  // Returns [status for the colour, detail text for tooltip / screen readers]
+  function dayStatus(d) {
+    if (unit !== 'all') {
+      var s = unitState(unit, d);
+      return [s === 'arrival' || s === 'departure' ? 'partial' : s, 'Vchod ' + unit + ': ' + UNIT_TEXT[s]];
+    }
+    var a = unitState('A', d), b = unitState('B', d);
+    var st = a === 'booked' && b === 'booked' ? 'booked' : a === 'free' && b === 'free' ? 'free' : 'partial';
+    var detail = st === 'partial' ? 'Vchod A: ' + UNIT_TEXT[a] + ' · Vchod B: ' + UNIT_TEXT[b] : (st === 'free' ? 'Volno' : 'Obsazeno');
+    return [st, detail];
+  }
 
   function renderCalendar() {
     var today = new Date();
@@ -93,28 +110,48 @@
       for (var b = 0; b < lead; b++) html += '<div></div>';
       for (var n = 1; n <= dim; n++) {
         var d = new Date(y, m, n);
-        var st = dayStatus(d);
+        var res = dayStatus(d), st = res[0];
         var cls = 'day day--' + st;
         var isToday = d.getTime() === today.getTime();
         if (isToday && st !== 'booked') cls += ' day--today';
         if (d < today) cls += ' day--past';
-        html += '<div class="' + cls + '">' + n +
-          '<span class="sr-only"> ' + MONTHS[m].toLowerCase() + ': ' + LABEL[st] + (isToday ? ', dnes' : '') + '</span></div>';
+        var detail = n + '. ' + (m + 1) + '. – ' + res[1] + (isToday ? ' (dnes)' : '');
+        html += '<div class="' + cls + '" title="' + detail + '">' + n +
+          '<span class="sr-only"> ' + MONTHS[m].toLowerCase() + ': ' + res[1] + (isToday ? ', dnes' : '') + '</span></div>';
       }
       html += '</div></div>';
     }
     calEl.innerHTML = html;
     prevBtn.disabled = offset <= 0;
+    nextBtn.disabled = offset >= maxOffset;
   }
 
   prevBtn.addEventListener('click', function () { if (offset > 0) { offset--; renderCalendar(); } });
-  nextBtn.addEventListener('click', function () { offset++; renderCalendar(); });
+  nextBtn.addEventListener('click', function () { if (offset < maxOffset) { offset++; renderCalendar(); } });
+  segBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      unit = btn.getAttribute('data-unit');
+      segBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      legendPartial.textContent = unit === 'all'
+        ? 'Den příjezdu či odjezdu, nebo volná jen jedna polovina'
+        : 'Den příjezdu či odjezdu';
+      renderCalendar();
+    });
+  });
   renderCalendar();
 
+  if (window.OBSAZENOST_AKTUALIZACE) {
+    var upd = new Date(window.OBSAZENOST_AKTUALIZACE);
+    var updEl = document.getElementById('cal-updated');
+    updEl.textContent = 'Obsazenost podle e-chalupy.cz, aktualizováno ' + upd.getDate() + '. ' + (upd.getMonth() + 1) + '. ' +
+      upd.getFullYear() + ' v ' + upd.getHours() + ':' + String(upd.getMinutes()).padStart(2, '0') + '.';
+    updEl.hidden = false;
+  }
+
   /* ---------- Inquiry form ---------- */
-  // GitHub Pages can't send e-mail itself. By default the form opens the visitor's
-  // e-mail app with a pre-filled message. To send directly instead, set
-  // data-endpoint on the <form> to a form service URL (e.g. https://formspree.io/f/xxxx).
+  // GitHub Pages can't send e-mail itself, so the form posts to Web3Forms (web3forms.com),
+  // which e-mails the owner. Its access key (hidden "access_key" input in index.html) is
+  // designed to be public. Without a key the form opens the visitor's e-mail app instead.
   var form = document.getElementById('inquiry');
   var status = document.getElementById('form-status');
   var dateIn = form.elements.prijezd, dateOut = form.elements.odjezd;
@@ -152,16 +189,25 @@
     }
 
     var f = form.elements;
-    var endpoint = form.getAttribute('data-endpoint');
+    var term = fmtDate(f.prijezd.value) + ' – ' + fmtDate(f.odjezd.value);
+    var thanks = 'Děkujeme! Poptávku jsme přijali a ozveme se vám co nejdříve.';
 
-    if (endpoint) {
+    if (f.botcheck.checked) { form.reset(); showStatus(thanks); return; }   // spam bot
+
+    if (f.access_key.value.trim()) {
       var btn = form.querySelector('button[type="submit"]');
+      var data = new FormData(form);
+      data.set('subject', 'Poptávka pobytu ' + term + ' – ' + f.jmeno.value);
+      data.set('replyto', f.email.value);
+      data.set('prijezd', fmtDate(f.prijezd.value));
+      data.set('odjezd', fmtDate(f.odjezd.value));
       btn.disabled = true;
-      fetch(endpoint, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); })
-        .then(function () { form.reset(); showStatus('Děkujeme! Poptávku jsme přijali a brzy se vám ozveme.'); })
-        .catch(function () { showStatus('Odeslání se nepovedlo. Zkuste to prosím znovu, nebo nám zavolejte.', true); })
-        .then(function () { btn.disabled = false; });
+      btn.textContent = 'Odesílám…';
+      fetch(form.action, { method: 'POST', body: data, headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.success === false) throw new Error(j.message || r.status); }); })
+        .then(function () { form.reset(); showStatus(thanks); })
+        .catch(function () { showStatus('Odeslání se nepovedlo. Zkuste to prosím znovu, napište na chatazlatenka@email.cz nebo volejte +420 733 669 199.', true); })
+        .then(function () { btn.disabled = false; btn.textContent = 'Odeslat poptávku'; });
       return;
     }
 
@@ -170,7 +216,8 @@
       '',
       'mám zájem o pobyt na Chatě Zlatěnka.',
       '',
-      'Termín: ' + fmtDate(f.prijezd.value) + ' – ' + fmtDate(f.odjezd.value),
+      'Termín: ' + term,
+      'Ubytování: ' + f.vchod.value,
       'Počet osob: ' + f.osoby.value,
       'Jméno: ' + f.jmeno.value,
       'E-mail: ' + f.email.value,
@@ -178,7 +225,7 @@
       '',
       f.zprava.value
     ].join('\n');
-    var subject = 'Poptávka pobytu ' + fmtDate(f.prijezd.value) + ' – ' + fmtDate(f.odjezd.value);
+    var subject = 'Poptávka pobytu ' + term;
     window.location.href = 'mailto:' + form.getAttribute('data-email') +
       '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
     showStatus('Otevřeli jsme váš e-mailový program s připravenou zprávou – stačí ji odeslat. Nic se neotevřelo? Napište na chatazlatenka@email.cz nebo volejte +420 733 669 199.');

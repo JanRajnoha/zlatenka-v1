@@ -1,0 +1,68 @@
+name: Obsazenost + nasazení webu
+
+# Copies occupancy from e-chalupy.cz into js/obsazenost.js and deploys the site to GitHub Pages.
+# Runs on every push to master, every hour, and manually (Actions → this workflow → Run workflow).
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Sync occupancy from e-chalupy.cz
+        run: node scripts/sync-obsazenost.mjs
+
+      - name: Commit changed occupancy
+        id: commit
+        run: |
+          if git diff --quiet -- js/obsazenost.js; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add js/obsazenost.js
+            git commit -m "Aktualizace obsazenosti z e-chalupy.cz"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Hourly runs only redeploy when the occupancy actually changed.
+      - name: Prepare site
+        if: github.event_name != 'schedule' || steps.commit.outputs.changed == 'true'
+        run: |
+          mkdir _site
+          cp -r index.html favicon.svg .nojekyll css js images _site/
+
+      - uses: actions/configure-pages@v5
+        if: github.event_name != 'schedule' || steps.commit.outputs.changed == 'true'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'schedule' || steps.commit.outputs.changed == 'true'
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        if: github.event_name != 'schedule' || steps.commit.outputs.changed == 'true'

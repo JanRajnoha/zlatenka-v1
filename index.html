@@ -165,20 +165,28 @@
 <div class="avail__head">
 <div class="avail__title">
 <h2 class="h2">Kdy <span class="accent">přijedete?</span></h2>
-<p class="muted">Volné termíny jsou orientační – závazně je potvrdíme po domluvě.</p>
+<p class="muted">Chata má dva samostatné vchody pro 10 osob, které lze rezervovat zvlášť. Termín závazně potvrdíme po domluvě.</p>
+</div>
+<div class="avail__controls">
+<div class="seg" role="group" aria-label="Zobrazit obsazenost pro">
+<button type="button" class="seg__btn" data-unit="all" aria-pressed="true">Celá chata</button>
+<button type="button" class="seg__btn" data-unit="A" aria-pressed="false">Vchod A</button>
+<button type="button" class="seg__btn" data-unit="B" aria-pressed="false">Vchod B</button>
 </div>
 <div class="avail__nav">
 <button type="button" class="icon-btn" id="cal-prev" aria-label="Předchozí měsíc">‹</button>
 <button type="button" class="icon-btn" id="cal-next" aria-label="Následující měsíc">›</button>
 </div>
 </div>
+</div>
 <div class="months" id="calendar" aria-live="polite"></div>
 <div class="legend">
 <span><span class="swatch swatch--free"></span>Volno</span>
-<span><span class="swatch swatch--partial"></span>Příjezd / odjezd nebo volná jen jedna polovina</span>
+<span><span class="swatch swatch--partial"></span><span id="legend-partial">Den příjezdu či odjezdu, nebo volná jen jedna polovina</span></span>
 <span><span class="legend__booked">12</span>Obsazeno</span>
 <span><span class="swatch swatch--today"></span>Dnes</span>
 </div>
+<p class="avail__updated" id="cal-updated" hidden></p>
 </section>
 
 <!-- OKOLÍ -->
@@ -201,14 +209,14 @@
 <div class="reviews__card reveal">
 <figure class="review review--main">
 <svg width="96" height="16" viewBox="0 0 96 16" role="img" aria-label="5 z 5 hvězd"><g fill="#E8C468"><path d="M8 0l2.4 5 5.6.6-4.2 3.8 1.2 5.6L8 12.2 3 15l1.2-5.6L0 5.6 5.6 5Z"></path><path transform="translate(20 0)" d="M8 0l2.4 5 5.6.6-4.2 3.8 1.2 5.6L8 12.2 3 15l1.2-5.6L0 5.6 5.6 5Z"></path><path transform="translate(40 0)" d="M8 0l2.4 5 5.6.6-4.2 3.8 1.2 5.6L8 12.2 3 15l1.2-5.6L0 5.6 5.6 5Z"></path><path transform="translate(60 0)" d="M8 0l2.4 5 5.6.6-4.2 3.8 1.2 5.6L8 12.2 3 15l1.2-5.6L0 5.6 5.6 5Z"></path><path transform="translate(80 0)" d="M8 0l2.4 5 5.6.6-4.2 3.8 1.2 5.6L8 12.2 3 15l1.2-5.6L0 5.6 5.6 5Z"></path></g></svg>
-<blockquote>„Chata je na krásném místě, ideální pro lidi, kteří ocení soukromí. Prostředí bylo nádherné, klid a ticho. Určitě se vrátíme!“</blockquote>
-<figcaption><strong>Pavla a skupina přátel</strong> · jaro 2025 · 96 %</figcaption>
+<blockquote>„Krásná chata, výborně vybavená, vhodná pro rodiny s dětmi, nic nám nechybělo.“</blockquote>
+<figcaption><strong>Host s více rodinami</strong> · podzim 2025 · 5,0 / 5</figcaption>
 </figure>
 <div class="reviews__more">
-<figure class="review"><blockquote>„Dva roky po sobě a příští rok se zase rádi vrátíme. Výborná komunikace s majitelem, vše fungovalo. Oceňujeme ohniště a gril.“</blockquote><figcaption><strong>Petra s více rodinami</strong> · léto 2023 · 100 %</figcaption></figure>
-<figure class="review"><blockquote>„Počasí nám vyšlo na výlety, sportování i koupání v bazénu. Chata není zbytečně načinčaná – přesně jak to má být.“</blockquote><figcaption><strong>Zuzu s více rodinami</strong> · léto 2023 · 98 %</figcaption></figure>
+<figure class="review"><blockquote>„Byl jsem spokojený, vše co jsme si domluvili platilo. Velice vstřícný přístup.“</blockquote><figcaption><strong>Jiří Hujo s více rodinami</strong> · podzim 2026 · 5,0 / 5</figcaption></figure>
+<figure class="review"><blockquote>„Na této chatě je vše co potřebujeme ke skvělé dovolené.“</blockquote><figcaption><strong>Kříž s rodinou</strong> · jaro 2026 · 5,0 / 5</figcaption></figure>
 </div>
-<p class="reviews__note">Přes 40 recenzí, průměrné hodnocení 98 %</p>
+<p class="reviews__note">Průměrné hodnocení 4,9 z 5 podle 48 hodnocení na e-chalupy.cz · <a class="tlink" href="https://www.e-chalupy.cz/chata-zlatenka-zlaty-potok-ubytovani-pronajmuti-o5878" target="_blank" rel="noopener">Všechna hodnocení →</a></p>
 </div>
 </section>
 
@@ -226,11 +234,18 @@
 <dt>Odjezd</dt><dd>sobota do 10:00</dd>
 </dl>
 <div class="map">
-<iframe title="Mapa – Zlatý Potok 3, Malá Morava" src="https://maps.google.com/maps?q=Zlat%C3%BD%20Potok%203%2C%20788%2033%20Mal%C3%A1%20Morava&amp;z=13&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+<iframe title="Mapa – Zlatý Potok 3, Malá Morava" src="https://maps.google.com/maps?q=50.08002,16.81554&amp;z=14&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
 </div>
-<a class="tlink map__link" href="https://maps.google.com/?q=Zlat%C3%BD+Potok+3,+788+33+Mal%C3%A1+Morava" target="_blank" rel="noopener">Otevřít v Google Mapách →</a>
+<a class="tlink map__link" href="https://maps.google.com/?q=50.08002,16.81554" target="_blank" rel="noopener">Otevřít v Google Mapách →</a>
 </div>
-<form class="form-card reveal" id="inquiry" aria-label="Poptávka pobytu" novalidate data-email="chatazlatenka@email.cz" data-endpoint="">
+<form class="form-card reveal" id="inquiry" aria-label="Poptávka pobytu" novalidate data-email="chatazlatenka@email.cz" action="https://api.web3forms.com/submit" method="post">
+<!-- Web3Forms: paste the access key from web3forms.com here. It is safe in a public repo
+     (it can only send to the owner's own address). Empty = form opens the visitor's e-mail app. -->
+<input type="hidden" name="access_key" value="">
+<input type="hidden" name="subject" value="Poptávka pobytu – Chata Zlatěnka (web)">
+<input type="hidden" name="from_name" value="Web Chata Zlatěnka">
+<!-- Spam trap: humans never see or fill this. -->
+<input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 <div class="form-row">
 <label>Jméno<input type="text" name="jmeno" placeholder="Jan Novák" autocomplete="name" required></label>
 <label>E-mail<input type="email" name="email" placeholder="jan@email.cz" autocomplete="email" required></label>
@@ -238,6 +253,9 @@
 <div class="form-row">
 <label>Telefon<input type="tel" name="telefon" placeholder="+420 777 000 000" autocomplete="tel"></label>
 <label>Počet osob<select name="osoby"><option>1–5 osob</option><option>6–10 osob</option><option>11–15 osob</option><option>16–20 osob</option></select></label>
+</div>
+<div class="form-row form-row--one">
+<label>Ubytování<select name="vchod"><option>Je mi to jedno (1 vchod, max. 10 osob)</option><option>Vchod A</option><option>Vchod B</option><option>Celá chata (oba vchody, max. 20 osob)</option></select></label>
 </div>
 <div class="form-row">
 <label>Příjezd<input type="date" name="prijezd" required></label>
