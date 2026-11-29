@@ -15,6 +15,21 @@ Static one-page website for Chata Zlatěnka (Zlatý Potok, Dolní Morava). Plain
 | `images/foto/` | Photos, full size (max 1600 px), used in the lightbox |
 | `images/foto/sm/` | The same photos at 800 px, used on the page |
 
+## Languages (CZ, SK, PL, EN)
+
+Czech is written directly in `index.html`. Slovak, Polish and English translations are in `js/i18n.js`:
+
+- `TEXT` holds the page texts, keyed by the **exact Czech text** from `index.html`. If you change a Czech sentence in `index.html`, change its key in all three languages too. Otherwise that sentence stays Czech in the other languages.
+- `UI` holds texts that JavaScript generates: calendar months and days, form messages and the e-mail the form prepares.
+
+Visitors switch languages with the globe button in the menu. The page picks a language in this order:
+
+1. `?lang=cs|sk|pl|en` in the address, so you can share a link in a given language, e.g. `…/?lang=pl`.
+2. The visitor's last choice.
+3. The browser language. Visitors whose browser isn't set to Czech, Slovak or Polish get English.
+
+Inquiries sent through Web3Forms always reach you in Czech, with the visitor's language in the subject (e.g. `[PL]`).
+
 ## Occupancy calendar (e-chalupy.cz)
 
 Bookings are managed in the e-chalupy.cz client section, as before. Every hour, a GitHub Action reads the public e-chalupy occupancy calendar for object **5878**, separately for **Vchod A** (unit 269) and **Vchod B** (unit 270). It writes the result to `js/obsazenost.js`, commits the change and redeploys the site. Changes made on e-chalupy appear on the web within about an hour.

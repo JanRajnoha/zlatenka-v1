@@ -1,6 +1,90 @@
-/* Chata Zlatěnka – page behaviour: nav, availability calendar, inquiry form, photo lightbox. */
+/* Chata Zlatěnka – page behaviour: translations, nav, availability calendar, inquiry form, photo lightbox. */
 (function () {
   'use strict';
+
+  var html = document.documentElement;
+
+  /* ---------- Translations (texts live in js/i18n.js) ---------- */
+  var I = window.I18N || { languages: ['cs'], labels: { cs: 'CZ' }, locales: { cs: 'cs-CZ' }, TEXT: {}, UI: { cs: {} } };
+  var lang = html.getAttribute('data-lang');
+  if (I.languages.indexOf(lang) < 0) lang = 'cs';
+  var refreshers = [];          // functions that redraw JS-generated text after a language change
+
+  function ui(k) { var d = I.UI[lang] || {}; return d[k] != null ? d[k] : I.UI.cs[k]; }
+  function tr(cs) {             // translate a Czech page text
+    if (lang === 'cs') return cs;
+    var d = I.TEXT[lang] || {};
+    return d[cs] != null ? d[cs] : cs;
+  }
+  function locale() { return I.locales[lang] || 'cs-CZ'; }
+  function translateKeepSpace(orig) {
+    var t = orig.trim();
+    if (!t) return orig;
+    var out = tr(t);
+    return out === t ? orig : orig.match(/^\s*/)[0] + out + orig.match(/\s*$/)[0];
+  }
+
+  // Remember the original Czech of every text node and translatable attribute.
+  var DYNAMIC = { 'legend-partial': 1, 'cal-updated': 1, 'form-status': 1, 'lb-caption': 1, 'lb-count': 1, 'year': 1, 'calendar': 1 };
+  var textNodes = [], attrNodes = [];
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: function (n) {
+      for (var p = n.parentNode; p && p !== document.body; p = p.parentNode) {
+        if (p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || DYNAMIC[p.id]) return NodeFilter.FILTER_REJECT;
+      }
+      return n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    }
+  });
+  for (var tn; (tn = walker.nextNode());) textNodes.push({ node: tn, orig: tn.nodeValue });
+  ['alt', 'placeholder', 'aria-label', 'title'].forEach(function (attr) {
+    Array.prototype.forEach.call(document.body.querySelectorAll('[' + attr + ']'), function (el) {
+      if (el.id === 'burger') return;   // set by the menu code
+      attrNodes.push({ el: el, attr: attr, orig: el.getAttribute(attr) });
+    });
+  });
+  var origTitle = document.title;
+  var metaDesc = document.querySelector('meta[name="description"]');
+  var origDesc = metaDesc ? metaDesc.content : '';
+
+  function applyLang() {
+    html.lang = lang;
+    html.setAttribute('data-lang', lang);
+    textNodes.forEach(function (x) { x.node.nodeValue = translateKeepSpace(x.orig); });
+    attrNodes.forEach(function (x) { x.el.setAttribute(x.attr, translateKeepSpace(x.orig)); });
+    var dict = I.TEXT[lang] || {};
+    document.title = lang === 'cs' ? origTitle : (dict._title || origTitle);
+    if (metaDesc) metaDesc.content = lang === 'cs' ? origDesc : (dict._description || origDesc);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-lang-current]'), function (el) { el.textContent = I.labels[lang]; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-set-lang]'), function (a) {
+      if (a.getAttribute('data-set-lang') === lang) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+    refreshers.forEach(function (fn) { fn(); });
+    html.classList.remove('i18n-pending');
+  }
+
+  function setLang(l) {
+    if (I.languages.indexOf(l) < 0) return;
+    lang = l;
+    try { localStorage.setItem('lang', l); } catch (e) { /* private mode */ }
+    var url = new URL(window.location.href);
+    url.searchParams.set('lang', l);
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+    applyLang();
+  }
+
+  // Language menu (desktop) + language links (mobile panel)
+  var langBtn = document.getElementById('lang-btn');
+  var langMenu = document.getElementById('lang-menu');
+  function setLangMenu(open) { langMenu.hidden = !open; langBtn.setAttribute('aria-expanded', String(open)); }
+  langBtn.addEventListener('click', function () { setLangMenu(langMenu.hidden); });
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-set-lang]');
+    if (a) { e.preventDefault(); setLang(a.getAttribute('data-set-lang')); setLangMenu(false); return; }
+    if (!langMenu.hidden && !e.target.closest('#lang')) setLangMenu(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !langMenu.hidden) { setLangMenu(false); langBtn.focus(); }
+  });
 
   /* ---------- Nav: solid background on scroll, active section, mobile menu ---------- */
   var nav = document.getElementById('nav');
@@ -8,13 +92,15 @@
   var panel = document.getElementById('nav-panel');
   var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-link'));
   var sectionIds = ['o-chate', 'galerie', 'cenik', 'dostupnost', 'okoli', 'recenze', 'kontakt'];
+  var MOBILE_NAV = 1080;   // keep in sync with the media query in style.css
 
   function setMenu(open) {
     panel.hidden = !open;
     burger.setAttribute('aria-expanded', String(open));
-    burger.setAttribute('aria-label', open ? 'Zavřít menu' : 'Otevřít menu');
+    burger.setAttribute('aria-label', ui(open ? 'menuClose' : 'menuOpen'));
     updateNav();
   }
+  refreshers.push(function () { burger.setAttribute('aria-label', ui(panel.hidden ? 'menuOpen' : 'menuClose')); });
 
   function updateNav() {
     var y = window.scrollY || document.documentElement.scrollTop || 0;
@@ -34,7 +120,7 @@
   }
 
   burger.addEventListener('click', function () { setMenu(panel.hidden); });
-  // Close the mobile menu on any link click inside the header, or on a click/tap outside the menu.
+  // Close the mobile menu on any link click inside it, or on a click/tap outside the menu.
   document.addEventListener('click', function (e) {
     if (panel.hidden) return;
     var inMenu = panel.contains(e.target) || burger.contains(e.target);
@@ -44,12 +130,10 @@
     if (e.key === 'Escape' && !panel.hidden) { setMenu(false); burger.focus(); }
   });
   window.addEventListener('scroll', updateNav, { passive: true });
-  window.addEventListener('resize', function () { if (window.innerWidth > 900 && !panel.hidden) setMenu(false); });
+  window.addEventListener('resize', function () { if (window.innerWidth > MOBILE_NAV && !panel.hidden) setMenu(false); });
   updateNav();
 
   /* ---------- Availability calendar ---------- */
-  var MONTHS = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec'];
-  var DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
   var calEl = document.getElementById('calendar');
   var prevBtn = document.getElementById('cal-prev');
   var nextBtn = document.getElementById('cal-next');
@@ -82,32 +166,33 @@
     return tonight ? 'arrival' : 'departure';
   }
 
-  var UNIT_TEXT = { free: 'volno', booked: 'obsazeno', arrival: 'obsazeno od odpoledne (příjezd)', departure: 'obsazeno do dopoledne (odjezd)' };
-
   // Returns [status for the colour, detail text for tooltip / screen readers]
   function dayStatus(d) {
+    var ent = ui('entrance');
     if (unit !== 'all') {
       var s = unitState(unit, d);
-      return [s === 'arrival' || s === 'departure' ? 'partial' : s, 'Vchod ' + unit + ': ' + UNIT_TEXT[s]];
+      return [s === 'arrival' || s === 'departure' ? 'partial' : s, ent + ' ' + unit + ': ' + ui(s)];
     }
     var a = unitState('A', d), b = unitState('B', d);
     var st = a === 'booked' && b === 'booked' ? 'booked' : a === 'free' && b === 'free' ? 'free' : 'partial';
-    var detail = st === 'partial' ? 'Vchod A: ' + UNIT_TEXT[a] + ' · Vchod B: ' + UNIT_TEXT[b] : (st === 'free' ? 'Volno' : 'Obsazeno');
+    var detail = st === 'partial' ? ent + ' A: ' + ui(a) + ' · ' + ent + ' B: ' + ui(b) : ui(st === 'free' ? 'dayFree' : 'dayBooked');
     return [st, detail];
   }
 
   function renderCalendar() {
     var today = new Date();
     today.setHours(0, 0, 0, 0);
-    var html = '';
+    var months = ui('months'), days = ui('days');
+    var dayFmt = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'numeric' });
+    var out = '';
     for (var i = 0; i < 2; i++) {
       var first = new Date(today.getFullYear(), today.getMonth() + offset + i, 1);
       var y = first.getFullYear(), m = first.getMonth();
       var lead = (first.getDay() + 6) % 7;
       var dim = new Date(y, m + 1, 0).getDate();
-      html += '<div class="month"><h3>' + MONTHS[m] + ' ' + y + '</h3><div class="cal">';
-      DAYS.forEach(function (dn) { html += '<div class="cal__dn" aria-hidden="true">' + dn + '</div>'; });
-      for (var b = 0; b < lead; b++) html += '<div></div>';
+      out += '<div class="month"><h3>' + months[m] + ' ' + y + '</h3><div class="cal">';
+      days.forEach(function (dn) { out += '<div class="cal__dn" aria-hidden="true">' + dn + '</div>'; });
+      for (var b = 0; b < lead; b++) out += '<div></div>';
       for (var n = 1; n <= dim; n++) {
         var d = new Date(y, m, n);
         var res = dayStatus(d), st = res[0];
@@ -115,15 +200,16 @@
         var isToday = d.getTime() === today.getTime();
         if (isToday && st !== 'booked') cls += ' day--today';
         if (d < today) cls += ' day--past';
-        var detail = n + '. ' + (m + 1) + '. – ' + res[1] + (isToday ? ' (dnes)' : '');
-        html += '<div class="' + cls + '" title="' + detail + '">' + n +
-          '<span class="sr-only"> ' + MONTHS[m].toLowerCase() + ': ' + res[1] + (isToday ? ', dnes' : '') + '</span></div>';
+        var detail = dayFmt.format(d) + ' – ' + res[1] + (isToday ? ' (' + ui('today') + ')' : '');
+        out += '<div class="' + cls + '" title="' + detail + '">' + n +
+          '<span class="sr-only"> ' + months[m].toLowerCase() + ': ' + res[1] + (isToday ? ', ' + ui('today') : '') + '</span></div>';
       }
-      html += '</div></div>';
+      out += '</div></div>';
     }
-    calEl.innerHTML = html;
+    calEl.innerHTML = out;
     prevBtn.disabled = offset <= 0;
     nextBtn.disabled = offset >= maxOffset;
+    legendPartial.textContent = ui(unit === 'all' ? 'legendAll' : 'legendUnit');
   }
 
   prevBtn.addEventListener('click', function () { if (offset > 0) { offset--; renderCalendar(); } });
@@ -132,21 +218,21 @@
     btn.addEventListener('click', function () {
       unit = btn.getAttribute('data-unit');
       segBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
-      legendPartial.textContent = unit === 'all'
-        ? 'Den příjezdu či odjezdu, nebo volná jen jedna polovina'
-        : 'Den příjezdu či odjezdu';
       renderCalendar();
     });
   });
-  renderCalendar();
+  refreshers.push(renderCalendar);
 
-  if (window.OBSAZENOST_AKTUALIZACE) {
+  var updEl = document.getElementById('cal-updated');
+  function renderUpdated() {
+    if (!window.OBSAZENOST_AKTUALIZACE) return;
     var upd = new Date(window.OBSAZENOST_AKTUALIZACE);
-    var updEl = document.getElementById('cal-updated');
-    updEl.textContent = 'Obsazenost podle e-chalupy.cz, aktualizováno ' + upd.getDate() + '. ' + (upd.getMonth() + 1) + '. ' +
-      upd.getFullYear() + ' v ' + upd.getHours() + ':' + String(upd.getMinutes()).padStart(2, '0') + '.';
+    updEl.textContent = ui('updated')
+      .replace('{date}', new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'numeric', year: 'numeric' }).format(upd))
+      .replace('{time}', new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(upd));
     updEl.hidden = false;
   }
+  refreshers.push(renderUpdated);
 
   /* ---------- Inquiry form ---------- */
   // GitHub Pages can't send e-mail itself, so the form posts to Web3Forms (web3forms.com),
@@ -154,22 +240,25 @@
   // designed to be public. Without a key the form opens the visitor's e-mail app instead.
   var form = document.getElementById('inquiry');
   var status = document.getElementById('form-status');
+  var submitBtn = form.querySelector('button[type="submit"]');
   var dateIn = form.elements.prijezd, dateOut = form.elements.odjezd;
   var todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   dateIn.min = todayIso;
   dateOut.min = todayIso;
   dateIn.addEventListener('change', function () { if (dateIn.value) dateOut.min = dateIn.value; });
 
-  function showStatus(msg, isError) {
-    status.textContent = msg;
+  function showStatus(msgKey, isError) {
+    status.textContent = ui(msgKey);
+    status.setAttribute('data-msg', msgKey);
     status.hidden = false;
     status.classList.toggle('is-error', !!isError);
   }
+  refreshers.push(function () { if (!status.hidden) status.textContent = ui(status.getAttribute('data-msg')); });
 
-  function fmtDate(iso) {
+  function fmtDate(iso, loc) {
     if (!iso) return '';
     var p = iso.split('-');
-    return +p[2] + '. ' + +p[1] + '. ' + p[0];
+    return new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'numeric', year: 'numeric' }).format(new Date(+p[0], +p[1] - 1, +p[2]));
   }
 
   form.addEventListener('submit', function (e) {
@@ -182,53 +271,49 @@
       if (invalid && !bad) bad = el;
     });
     if (!bad && dateOut.value <= dateIn.value) { bad = dateOut; dateOut.setAttribute('aria-invalid', 'true'); }
-    if (bad) {
-      showStatus('Vyplňte prosím jméno, platný e-mail a termín pobytu (odjezd po příjezdu).', true);
-      bad.focus();
-      return;
-    }
+    if (bad) { showStatus('formInvalid', true); bad.focus(); return; }
 
     var f = form.elements;
-    var term = fmtDate(f.prijezd.value) + ' – ' + fmtDate(f.odjezd.value);
-    var thanks = 'Děkujeme! Poptávku jsme přijali a ozveme se vám co nejdříve.';
-
-    if (f.botcheck.checked) { form.reset(); showStatus(thanks); return; }   // spam bot
+    if (f.botcheck.checked) { form.reset(); showStatus('formThanks'); return; }   // spam bot
 
     if (f.access_key.value.trim()) {
-      var btn = form.querySelector('button[type="submit"]');
+      // E-mail to the owner: always Czech, with the visitor's language noted.
+      var termCs = fmtDate(f.prijezd.value, 'cs-CZ') + ' – ' + fmtDate(f.odjezd.value, 'cs-CZ');
       var data = new FormData(form);
-      data.set('subject', 'Poptávka pobytu ' + term + ' – ' + f.jmeno.value);
+      data.set('subject', 'Poptávka pobytu ' + termCs + ' – ' + f.jmeno.value + (lang !== 'cs' ? ' [' + I.labels[lang] + ']' : ''));
       data.set('replyto', f.email.value);
-      data.set('prijezd', fmtDate(f.prijezd.value));
-      data.set('odjezd', fmtDate(f.odjezd.value));
-      btn.disabled = true;
-      btn.textContent = 'Odesílám…';
+      data.set('prijezd', fmtDate(f.prijezd.value, 'cs-CZ'));
+      data.set('odjezd', fmtDate(f.odjezd.value, 'cs-CZ'));
+      data.set('jazyk', I.labels[lang]);
+      submitBtn.disabled = true;
+      submitBtn.firstChild.nodeValue = ui('formSending');
       fetch(form.action, { method: 'POST', body: data, headers: { Accept: 'application/json' } })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.success === false) throw new Error(j.message || r.status); }); })
-        .then(function () { form.reset(); showStatus(thanks); })
-        .catch(function () { showStatus('Odeslání se nepovedlo. Zkuste to prosím znovu, napište na chatazlatenka@email.cz nebo volejte +420 733 669 199.', true); })
-        .then(function () { btn.disabled = false; btn.textContent = 'Odeslat poptávku'; });
+        .then(function () { form.reset(); showStatus('formThanks'); })
+        .catch(function () { showStatus('formError', true); })
+        .then(function () { submitBtn.disabled = false; submitBtn.firstChild.nodeValue = ui('formSend'); });
       return;
     }
 
+    // No Web3Forms key: open the visitor's e-mail app, in the visitor's language.
+    var term = fmtDate(f.prijezd.value, locale()) + ' – ' + fmtDate(f.odjezd.value, locale());
     var body = [
-      'Dobrý den,',
+      ui('mailHello'),
       '',
-      'mám zájem o pobyt na Chatě Zlatěnka.',
+      ui('mailIntro'),
       '',
-      'Termín: ' + term,
-      'Ubytování: ' + f.vchod.value,
-      'Počet osob: ' + f.osoby.value,
-      'Jméno: ' + f.jmeno.value,
-      'E-mail: ' + f.email.value,
-      f.telefon.value ? 'Telefon: ' + f.telefon.value : '',
+      ui('mailTerm') + ': ' + term,
+      ui('mailUnit') + ': ' + f.vchod.options[f.vchod.selectedIndex].text,
+      ui('mailGuests') + ': ' + f.osoby.options[f.osoby.selectedIndex].text,
+      ui('mailName') + ': ' + f.jmeno.value,
+      ui('mailEmail') + ': ' + f.email.value,
+      f.telefon.value ? ui('mailPhone') + ': ' + f.telefon.value : '',
       '',
       f.zprava.value
     ].join('\n');
-    var subject = 'Poptávka pobytu ' + term;
     window.location.href = 'mailto:' + form.getAttribute('data-email') +
-      '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-    showStatus('Otevřeli jsme váš e-mailový program s připravenou zprávou – stačí ji odeslat. Nic se neotevřelo? Napište na chatazlatenka@email.cz nebo volejte +420 733 669 199.');
+      '?subject=' + encodeURIComponent(ui('mailSubject') + ' ' + term) + '&body=' + encodeURIComponent(body);
+    showStatus('formMailto');
   });
 
   /* ---------- Photo lightbox ---------- */
@@ -242,7 +327,7 @@
     [57, 'Dětská postýlka'], [56, 'Cestovní postýlka'], [49, 'Toaleta'], [50, 'Koupelna'],
     [29, 'Chata v zimě'], [26, 'Chata v zimě'], [25, 'Chata v zasněžené krajině'],
     [27, 'Chata v zimě'], [28, 'Chata za potokem v zimě'], [30, 'Příjezd k chatě v zimě']
-  ];
+  ];   // captions are Czech; translations are in js/i18n.js
   var lb = document.getElementById('lightbox');
   var lbImg = document.getElementById('lb-img');
   var lbCap = document.getElementById('lb-caption');
@@ -255,19 +340,20 @@
     current = (i + PHOTOS.length) % PHOTOS.length;
     var p = PHOTOS[current];
     lbImg.src = 'images/foto/' + p[0] + '.jpg';
-    lbImg.alt = p[1];
-    lbCap.textContent = p[1];
+    lbImg.alt = tr(p[1]);
+    lbCap.textContent = tr(p[1]);
     lbCount.textContent = (current + 1) + ' / ' + PHOTOS.length;
     // preload neighbour
     new Image().src = 'images/foto/' + PHOTOS[(current + 1) % PHOTOS.length][0] + '.jpg';
   }
+  refreshers.push(function () { if (lb.open) show(current); });
 
   function openLightbox(photoId, trigger) {
     var idx = 0;
     PHOTOS.forEach(function (p, i) { if (p[0] === photoId) idx = i; });
     opener = trigger;
     show(idx);
-    document.documentElement.classList.add('lb-open');
+    html.classList.add('lb-open');
     if (lb.showModal) lb.showModal(); else lb.setAttribute('open', '');
   }
 
@@ -276,7 +362,7 @@
   }
 
   lb.addEventListener('close', function () {
-    document.documentElement.classList.remove('lb-open');
+    html.classList.remove('lb-open');
     if (opener) opener.focus();
   });
 
@@ -307,4 +393,7 @@
 
   /* ---------- Footer year ---------- */
   document.getElementById('year').textContent = new Date().getFullYear();
+
+  /* ---------- Start: translate the page and draw JS-generated parts ---------- */
+  applyLang();
 })();
