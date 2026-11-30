@@ -508,6 +508,7 @@ window.I18N = {
       formThanks: 'Děkujeme! Poptávku jsme přijali a ozveme se vám co nejdříve.',
       formError: 'Odeslání se nepovedlo. Zkuste to prosím znovu, napište na chatazlatenka@email.cz nebo volejte +420 733 669 199.',
       formSending: 'Odesílám…', formSend: 'Odeslat poptávku',
+      datePlaceholder: 'dd. mm. rrrr',
       formMailto: 'Otevřeli jsme váš e-mailový program s připravenou zprávou – stačí ji odeslat. Nic se neotevřelo? Napište na chatazlatenka@email.cz nebo volejte +420 733 669 199.',
       mailSubject: 'Poptávka pobytu', mailHello: 'Dobrý den,', mailIntro: 'mám zájem o pobyt na Chatě Zlatěnka.',
       mailTerm: 'Termín', mailUnit: 'Ubytování', mailGuests: 'Počet osob', mailName: 'Jméno', mailEmail: 'E-mail', mailPhone: 'Telefon'
@@ -534,6 +535,7 @@ window.I18N = {
       formThanks: 'Ďakujeme! Dopyt sme prijali a ozveme sa vám čo najskôr.',
       formError: 'Odoslanie sa nepodarilo. Skúste to, prosím, znova, napíšte na chatazlatenka@email.cz alebo volajte +420 733 669 199.',
       formSending: 'Odosielam…', formSend: 'Odoslať dopyt',
+      datePlaceholder: 'dd. mm. rrrr',
       formMailto: 'Otvorili sme váš e-mailový program s pripravenou správou – stačí ju odoslať. Nič sa neotvorilo? Napíšte na chatazlatenka@email.cz alebo volajte +420 733 669 199.',
       mailSubject: 'Dopyt na pobyt', mailHello: 'Dobrý deň,', mailIntro: 'mám záujem o pobyt na Chate Zlatěnka.',
       mailTerm: 'Termín', mailUnit: 'Ubytovanie', mailGuests: 'Počet osôb', mailName: 'Meno', mailEmail: 'E-mail', mailPhone: 'Telefón'
@@ -560,6 +562,7 @@ window.I18N = {
       formThanks: 'Dziękujemy! Otrzymaliśmy zapytanie i odezwiemy się jak najszybciej.',
       formError: 'Nie udało się wysłać. Spróbujcie ponownie, napiszcie na chatazlatenka@email.cz lub zadzwońcie: +420 733 669 199.',
       formSending: 'Wysyłanie…', formSend: 'Wyślij zapytanie',
+      datePlaceholder: 'dd.mm.rrrr',
       formMailto: 'Otworzyliśmy Wasz program pocztowy z gotową wiadomością – wystarczy ją wysłać. Nic się nie otworzyło? Napiszcie na chatazlatenka@email.cz lub zadzwońcie: +420 733 669 199.',
       mailSubject: 'Zapytanie o pobyt', mailHello: 'Dzień dobry,', mailIntro: 'jestem zainteresowany/a pobytem w Chacie Zlatěnka.',
       mailTerm: 'Termin', mailUnit: 'Zakwaterowanie', mailGuests: 'Liczba osób', mailName: 'Imię i nazwisko', mailEmail: 'E-mail', mailPhone: 'Telefon'
@@ -586,6 +589,7 @@ window.I18N = {
       formThanks: 'Thank you! We have received your inquiry and will get back to you as soon as possible.',
       formError: 'Sending failed. Please try again, email chatazlatenka@email.cz or call +420 733 669 199.',
       formSending: 'Sending…', formSend: 'Send inquiry',
+      datePlaceholder: 'mm/dd/yyyy',
       formMailto: 'We opened your email app with a pre-filled message – just hit send. Nothing opened? Email chatazlatenka@email.cz or call +420 733 669 199.',
       mailSubject: 'Booking inquiry', mailHello: 'Hello,', mailIntro: 'I am interested in a stay at Chata Zlatěnka.',
       mailTerm: 'Dates', mailUnit: 'Accommodation', mailGuests: 'Guests', mailName: 'Name', mailEmail: 'Email', mailPhone: 'Phone'

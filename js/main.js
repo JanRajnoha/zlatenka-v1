@@ -224,8 +224,7 @@
     f.prijezd.value = isoDate(selStart);
     f.odjezd.min = f.prijezd.value;
     f.odjezd.value = isoDate(selEnd);
-    f.prijezd.removeAttribute('aria-invalid');
-    f.odjezd.removeAttribute('aria-invalid');
+    syncDateTexts();
     var free = freeUnits(selStart, selEnd);
     if (unit !== 'all') f.vchod.value = 'Vchod ' + unit;
     else if (free.length === 1) f.vchod.value = 'Vchod ' + free[0];
@@ -269,10 +268,29 @@
     pickMsgKey = 'pickHint';
     renderCalendar();
   });
-  document.getElementById('pick-go').addEventListener('click', function (e) {
+  // Booking CTAs: scroll to the inquiry form. On narrow screens the form stacks under the
+  // contact details, so scrolling to the section would stop above it; target the form then.
+  // Positions come from offsetTop (layout), not getBoundingClientRect/scrollIntoView, because
+  // the form's scroll-driven .reveal animation shifts it 48px down until it is in view.
+  function pageTop(el) {
+    var y = 0;
+    for (; el; el = el.offsetParent) y += el.offsetTop;
+    return y;
+  }
+  function goToInquiry(e) {
     e.preventDefault();
-    document.getElementById('kontakt').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(function () { document.getElementById('inquiry').elements.jmeno.focus({ preventScroll: true }); }, 700);
+    var section = document.getElementById('kontakt');
+    var form = document.getElementById('inquiry');
+    var info = section.querySelector('.contact__info');
+    var stacked = pageTop(form) >= pageTop(info) + info.offsetHeight - 1;
+    var target = stacked ? form : section;
+    var margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+    window.scrollTo({ top: pageTop(target) - margin, behavior: 'smooth' });
+    setTimeout(function () { form.elements.jmeno.focus({ preventScroll: true }); }, 700);
+  }
+  document.getElementById('pick-go').addEventListener('click', goToInquiry);
+  Array.prototype.forEach.call(document.querySelectorAll('.btn[href="#kontakt"]'), function (a) {
+    a.addEventListener('click', goToInquiry);
   });
 
   function renderCalendar() {
@@ -360,6 +378,53 @@
   dateIn.addEventListener('change', syncCalendarFromForm);
   dateOut.addEventListener('change', syncCalendarFromForm);
 
+  // Date fields: the native <input type="date"> always shows the browser's format (e.g. US
+  // mm/dd/yyyy), whatever the page language. So a text box shows and accepts the date in the
+  // site's language, and the native input underneath keeps the ISO value and opens the picker.
+  [dateIn, dateOut].forEach(function (nat) {
+    var txt = form.querySelector('[data-date-for="' + nat.name + '"]');
+    nat.dateText = txt;
+    txt.addEventListener('change', function () {
+      var iso = parseLocalDate(txt.value);
+      nat.value = iso || '';
+      if (txt.value.trim() && !iso) txt.setAttribute('aria-invalid', 'true');
+      nat.dispatchEvent(new Event('change'));
+    });
+    nat.addEventListener('change', function () { showDateText(nat); });
+    nat.parentNode.querySelector('[data-date-pick]').addEventListener('click', function () {
+      try { nat.showPicker(); } catch (err) { txt.focus(); }
+    });
+  });
+  function showDateText(nat) {
+    if (!nat.value && nat.dateText.value.trim()) return;   // keep unparseable input visible
+    nat.dateText.value = fmtDate(nat.value, locale());
+    nat.dateText.removeAttribute('aria-invalid');
+  }
+  function syncDateTexts() { showDateText(dateIn); showDateText(dateOut); }
+  // "1. 12. 2026", "1.12.26", "12/1/2026" (en) … → "2026-12-01"; day/month order follows the site language.
+  function parseLocalDate(s) {
+    var n = (s || '').match(/\d+/g);
+    if (!n || n.length !== 3) return null;
+    var order = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'numeric', year: 'numeric' })
+      .formatToParts(new Date(2000, 0, 2)).map(function (p) { return p.type; })
+      .filter(function (t) { return t === 'day' || t === 'month' || t === 'year'; });
+    var v = {};
+    order.forEach(function (t, i) { v[t] = +n[i]; });
+    if (v.year < 100) v.year += 2000;
+    var d = new Date(v.year, v.month - 1, v.day);
+    if (d.getFullYear() !== v.year || d.getMonth() !== v.month - 1 || d.getDate() !== v.day) return null;
+    return isoDate(d);
+  }
+  function setDatePlaceholders() {
+    dateIn.dateText.placeholder = dateOut.dateText.placeholder = ui('datePlaceholder');
+  }
+  setDatePlaceholders();
+  refreshers.push(setDatePlaceholders, function () {
+    // Re-show valid dates in the new language's format.
+    [dateIn, dateOut].forEach(function (nat) { if (nat.value) showDateText(nat); });
+  });
+  form.addEventListener('reset', function () { setTimeout(syncDateTexts); });
+
   function showStatus(msgKey, isError) {
     status.textContent = ui(msgKey);
     status.setAttribute('data-msg', msgKey);
@@ -378,12 +443,13 @@
     e.preventDefault();
     var bad = null;
     Array.prototype.forEach.call(form.elements, function (el) {
-      if (!el.willValidate) return;
+      if (!el.willValidate || el.hasAttribute('data-date-for')) return;   // date text boxes: checked via their native input
       var invalid = !el.checkValidity();
-      if (invalid) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
-      if (invalid && !bad) bad = el;
+      var shown = el.dateText || el;   // date errors show on the visible text box
+      if (invalid) shown.setAttribute('aria-invalid', 'true'); else shown.removeAttribute('aria-invalid');
+      if (invalid && !bad) bad = shown;
     });
-    if (!bad && dateOut.value <= dateIn.value) { bad = dateOut; dateOut.setAttribute('aria-invalid', 'true'); }
+    if (!bad && dateOut.value <= dateIn.value) { bad = dateOut.dateText; bad.setAttribute('aria-invalid', 'true'); }
     if (bad) { showStatus('formInvalid', true); bad.focus(); return; }
 
     var f = form.elements;

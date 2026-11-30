@@ -296,8 +296,8 @@
 <label>Ubytování<select name="vchod"><option value="Je mi to jedno (1 vchod, max. 10 osob)">Je mi to jedno (1 vchod, max. 10 osob)</option><option value="Vchod A">Vchod A</option><option value="Vchod B">Vchod B</option><option value="Celá chata (oba vchody, max. 20 osob)">Celá chata (oba vchody, max. 20 osob)</option></select></label>
 </div>
 <div class="form-row">
-<label>Příjezd<input type="date" name="prijezd" required></label>
-<label>Odjezd<input type="date" name="odjezd" required></label>
+<label>Příjezd<span class="date-field"><input type="text" class="date-text" data-date-for="prijezd" autocomplete="off" spellcheck="false"><input type="date" class="date-native" name="prijezd" required tabindex="-1" aria-hidden="true"><button type="button" class="date-btn" data-date-pick tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></span></label>
+<label>Odjezd<span class="date-field"><input type="text" class="date-text" data-date-for="odjezd" autocomplete="off" spellcheck="false"><input type="date" class="date-native" name="odjezd" required tabindex="-1" aria-hidden="true"><button type="button" class="date-btn" data-date-pick tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></span></label>
 </div>
 <label>Zpráva<textarea name="zprava" rows="4" placeholder="Napište nám své přání nebo otázku…"></textarea></label>
 <button type="submit" class="btn btn-dark">Odeslat poptávku</button>
